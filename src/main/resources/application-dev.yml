@@ -1,0 +1,15 @@
+spring:
+  h2:
+    console:
+      enabled: true
+  thymeleaf:
+    cache: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+seed:
+  enabled: true      # false にすると投入しない
+  overwrite: false   # true なら既存データ削除→投入
+  count: 120         # 投入件数（必要に応じて変更）
+  futureOnly: false  # true なら dueDate は今日以降のみ

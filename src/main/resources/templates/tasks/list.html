@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>ToDo一覧</title>
+  <style>
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+    th { background: #f5f5f5; text-align: left; }
+
+    /* 期限の色分け（テキスト色） */
+    .due-none   { color: #777; }
+    .due-past   { color: #b00020; font-weight: bold; }
+    .due-today  { color: #e67e22; font-weight: bold; }
+    .due-future { color: #2e7d32; }
+
+    /* 状態バッジ */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight:600; }
+    .badge-todo     { background:#e0e0e0; color:#333; }
+    .badge-progress { background:#fff3cd; color:#8a6d3b; }
+    .badge-done     { background:#d1e7dd; color:#0f5132; }
+
+    /* 優先度ピル */
+    .pill{ display:inline-block; padding:2px 8px; border-radius:9999px; font-size:12px; font-weight:600; }
+    .pill-low{ background:#f3f4f6; color:#374151; }            /* LOW */
+    .pill-medium{ background:#e0f2fe; color:#0c4a6e; }         /* MEDIUM */
+    .pill-high{ background:#fee2e2; color:#991b1b; }           /* HIGH */
+
+    .toolbar { margin: 12px 0; display:flex; gap:12px; align-items:center; }
+    .btn { padding: 6px 10px; background:#1976d2; color:#fff; text-decoration:none; border-radius:4px; }
+    .btn-danger { background:#b00020; }
+    .search { display:inline-flex; gap:8px; align-items:center; }
+    .search input[type="search"]{ padding:6px 8px; width: 240px; }
+    .search button{ padding:6px 10px; }
+  </style>
+</head>
+<body>
+
+<h1>ToDo一覧</h1>
+
+<div class="toolbar">
+  <a class="btn" href="/tasks/new">新規</a>
+
+  <form class="search" th:action="@{/tasks}" method="get">
+    <input type="hidden" name="sort" th:value="${sort}">
+    <input type="hidden" name="dir" th:value="${dir}">
+    <input type="hidden" name="size" th:value="${size}">
+    <input type="search" name="q" placeholder="件名・説明を検索" th:value="${q}">
+    <button type="submit">検索</button>
+    <a href="/tasks">クリア</a>
+  </form>
+
+  <!-- ソート切替（dir だけ反転しつつ q/size は維持） -->
+  <div style="margin-left:auto;">
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort='id', dir=${dir})}">ID</a> |
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort='title', dir=${dir})}">件名</a> |
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort='dueDate', dir=${dir})}">期限</a> |
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort='priority', dir=${dir})}">優先度</a> |
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort='status', dir=${dir})}">状態</a> |
+    <a th:href="@{/tasks(q=${q}, size=${size}, sort=${sort}, dir=${dir == 'asc' ? 'desc' : 'asc'})}">
+      並び替え方向: <span th:text="${dir}">asc</span>
+    </a>
+  </div>
+</div>
+
+
+<table>
+  <thead>
+    <tr>
+      <th>
+        <a th:href="@{/tasks(q=${q}, sort='id', dir=${dir == 'asc' and sort == 'id' ? 'desc' : 'asc'})}">
+          ID <span th:text="${sort=='id' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </a>
+      </th>
+      <th>
+        <a th:href="@{/tasks(q=${q}, sort='title', dir=${dir == 'asc' and sort == 'title' ? 'desc' : 'asc'})}">
+          件名 <span th:text="${sort=='title' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </a>
+      </th>
+      <th>説明</th>
+      <th>
+        <a th:href="@{/tasks(q=${q}, sort='dueDate', dir=${dir == 'asc' and sort == 'dueDate' ? 'desc' : 'asc'})}">
+          期限 <span th:text="${sort=='dueDate' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </a>
+      </th>
+      <th>
+        <a th:href="@{/tasks(q=${q}, sort='priority', dir=${dir == 'asc' and sort == 'priority' ? 'desc' : 'asc'})}">
+          優先度 <span th:text="${sort=='priority' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </a>
+      </th>
+      <th>
+        <a th:href="@{/tasks(q=${q}, sort='status', dir=${dir == 'asc' and sort == 'status' ? 'desc' : 'asc'})}">
+          状態 <span th:text="${sort=='status' ? (dir=='asc'?'▲':'▼') : ''}"></span>
+        </a>
+      </th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- データなし -->
+    <tr th:if="${#lists.isEmpty(tasks)}">
+      <td colspan="7"
+          th:text="${#strings.isEmpty(q) ? '登録されたタスクはありません。' : '検索条件に一致するタスクがありません。'}">
+        データなし
+      </td>
+    </tr>
+
+    <!-- データあり -->
+    <tr th:each="t : ${tasks}">
+      <td th:text="${t.id}">1</td>
+
+      <td>
+        <a th:href="@{/tasks/{id}/edit(id=${t.id})}" th:text="${t.title}">件名</a>
+      </td>
+
+      <td th:text="${t.description}">説明</td>
+
+      <!-- 期限：色分け＆フォーマット -->
+      <td th:with="today=${T(java.time.LocalDate).now()}"
+          th:classappend="${t.dueDate == null ? 'due-none' : (t.dueDate.isBefore(today) ? 'due-past' : (t.dueDate.isEqual(today) ? 'due-today' : 'due-future'))}"
+          th:text="${t.dueDate == null ? '-' : #temporals.format(t.dueDate, 'yyyy-MM-dd')}">
+        -
+      </td>
+
+      <!-- 優先度：ピル表示 -->
+      <td>
+        <span class="pill"
+              th:classappend="${t.priority == T(com.example.todo_app.domain.Priority).HIGH ? ' pill-high' 
+                            : (t.priority == T(com.example.todo_app.domain.Priority).MEDIUM ? ' pill-medium' : ' pill-low')}"
+              th:text="${t.priority == T(com.example.todo_app.domain.Priority).HIGH ? '高' 
+                      : (t.priority == T(com.example.todo_app.domain.Priority).MEDIUM ? '中' : '低')}">
+          中
+        </span>
+      </td>
+
+      <!-- 状態：バッジ表示 -->
+      <td>
+        <span class="badge"
+              th:classappend="${t.status == T(com.example.todo_app.domain.Status).DONE ? ' badge-done' 
+                            : (t.status == T(com.example.todo_app.domain.Status).IN_PROGRESS ? ' badge-progress' : ' badge-todo')}"
+              th:text="${t.status == T(com.example.todo_app.domain.Status).DONE ? '完了'
+                      : (t.status == T(com.example.todo_app.domain.Status).IN_PROGRESS ? '対応中' : '未着手')}">
+          未着手
+        </span>
+      </td>
+
+      <td>
+        <a class="btn" th:href="@{/tasks/{id}/edit(id=${t.id})}">編集</a>
+        <form th:action="@{/tasks/{id}/delete(id=${t.id})}" method="post" style="display:inline;">
+          <button class="btn btn-danger" type="submit" onclick="return confirm('削除しますか？');">削除</button>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+<!-- Pager -->
+<div th:if="${page != null}" style="margin-top:12px; display:flex; gap:8px; align-items:center;">
+  <span>
+    <b th:text="${page.number + 1}">1</b> / <span th:text="${page.totalPages}">1</span> ページ
+    （全 <span th:text="${page.totalElements}">0</span> 件）
+  </span>
+
+  <div style="margin-left:12px;">
+    <a th:if="${!page.first}"
+       th:href="@{/tasks(q=${q}, page=${page.number - 1}, size=${size}, sort=${sort}, dir=${dir})}">前へ</a>
+    <span th:if="${page.first}" style="color:#999;">前へ</span>
+
+    <span style="margin:0 6px;"></span>
+
+    <a th:if="${!page.last}"
+       th:href="@{/tasks(q=${q}, page=${page.number + 1}, size=${size}, sort=${sort}, dir=${dir})}">次へ</a>
+    <span th:if="${page.last}" style="color:#999;">次へ</span>
+  </div>
+
+  <form th:action="@{/tasks}" method="get" style="margin-left:auto;">
+    <input type="hidden" name="q" th:value="${q}">
+    <input type="hidden" name="sort" th:value="${sort}">
+    <input type="hidden" name="dir" th:value="${dir}">
+    件数:
+    <select name="size" onchange="this.form.submit()">
+      <option th:value="10" th:selected="${size == 10}">10</option>
+      <option th:value="20" th:selected="${size == 20}">20</option>
+      <option th:value="50" th:selected="${size == 50}">50</option>
+    </select>
+  </form>
+</div>
+<div th:if="${page.totalPages > 1}" style="margin-top:12px; display:flex; gap:8px; align-items:center;">
+  <a class="btn"
+     th:if="${!page.first}"
+     th:href="@{/tasks(q=${q}, page=${page.number - 1}, size=${page.size}, sort=${sort}, dir=${dir})}">前へ</a>
+
+  <span>ページ
+    <strong th:text="${page.number + 1}">1</strong> /
+    <span th:text="${page.totalPages}">1</span>
+  </span>
+
+  <a class="btn"
+     th:if="${!page.last}"
+     th:href="@{/tasks(q=${q}, page=${page.number + 1}, size=${page.size}, sort=${sort}, dir=${dir})}">次へ</a>
+</div>
+
+</body>
+</html>

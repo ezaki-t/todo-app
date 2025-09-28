@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><title>ToDo編集</title></head>
+<body>
+<h1>ToDo編集</h1>
+
+<form th:object="${form}"
+      th:action="${form.id} == null ? '/tasks' : '/tasks/' + ${form.id}"
+      method="post">
+
+  <!-- ★ エラーサマリーは form 内（th:object の後）で評価する -->
+  <div th:if="${#fields.hasAnyErrors()}"
+       style="color:#b00020; font-weight:bold; margin-bottom:8px;">
+    入力内容に誤りがあります。赤字の項目を確認してください。
+  </div>
+
+  <label>件名 *</label>
+  <input type="text" th:field="*{title}">
+  <div th:if="${#fields.hasErrors('title')}" th:errors="*{title}" style="color:#b00020"></div>
+  <br>
+
+  <label>説明</label>
+  <textarea th:field="*{description}"></textarea>
+  <div th:if="${#fields.hasErrors('description')}" th:errors="*{description}" style="color:#b00020"></div>
+  <br>
+
+  <label>期限</label>
+  <input type="date" th:field="*{dueDate}">
+  <div th:if="${#fields.hasErrors('dueDate')}" th:errors="*{dueDate}" style="color:#b00020"></div>
+  <br>
+
+  <label>優先度</label>
+  <select th:field="*{priority}">
+    <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}"></option>
+  </select>
+  <div th:if="${#fields.hasErrors('priority')}" th:errors="*{priority}" style="color:#b00020"></div>
+  <br>
+
+  <label>状態</label>
+  <select th:field="*{status}">
+    <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}"></option>
+  </select>
+  <div th:if="${#fields.hasErrors('status')}" th:errors="*{status}" style="color:#b00020"></div>
+  <br>
+
+  <button type="submit">保存</button>
+</form>
+
+<a href="/tasks">戻る</a>
+</body>
+</html>

@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:todo;MODE=LEGACY;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  thymeleaf:
+    cache: false
+
+# プロファイル切替例
+# spring:
+#   profiles:
+#     active: dev
